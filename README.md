@@ -1,6 +1,6 @@
 # Maglo - Finance & Invoice Management
 
-A modern, full-featured invoice management system built with Next.js, React, and Appwrite. Maglo helps businesses manage invoices, track payments, monitor VAT, and visualize financial data with an intuitive dashboard.
+A modern, full-featured invoice management system built with Next.js, React, and Appwrite. Maglo helps businesses manage invoices, track payments, monitor VAT, and visualize financial data with an intuitive dashboard, with currently the Dashboard and Invoice pages working.
 
 🔗 **Live Demo**: [maglo-three.vercel.app](https://maglo-three.vercel.app)
 
