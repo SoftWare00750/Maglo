@@ -237,7 +237,7 @@ This project is open source and available under the [MIT License](LICENSE).
 **Oluwadamilola Otunla**
 
 - Website: [maglo-three.vercel.app](https://maglo-three.vercel.app)
-- GitHub: [@yourusername](https://github.com/Soft00750)
+- GitHub: [@SoftWare00750](https://github.com/Soft00750)
 
 ---
 
