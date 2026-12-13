@@ -1,0 +1,115 @@
+diff --git a/appwrite-setup/package.json b/appwrite-setup/package.json
+new file mode 100644
+index 0000000..d5702ee
+--- /dev/null
++++ b/appwrite-setup/package.json
+@@ -0,0 +1,7 @@
++{
++  "name": "maglo-appwrite-setup",
++  "private": true,
++  "type": "module",
++  "scripts": { "setup": "node setup.mjs" },
++  "dependencies": { "node-appwrite": "^20.0.0" }
++}
+diff --git a/maglo/components/auths/sign-in-form.tsx b/maglo/components/auths/sign-in-form.tsx
+index 5782438..a6c1250 100644
+--- a/maglo/components/auths/sign-in-form.tsx
++++ b/maglo/components/auths/sign-in-form.tsx
+@@ -80,7 +80,8 @@ export default function SignInForm({ onToggle }: SignInFormProps) {
+       
+     } catch (error: any) {
+       console.error("Login error:", error)
+-      addToast(error.message || "Sign in failed. Please try again.", "error")
++      const { getAppwriteErrorMessage } = await import("@/lib/appwrite")
++      addToast(getAppwriteErrorMessage(error, "Sign in failed. Please try again."), "error")
+     } finally {
+       // IMPORTANT: Always reset loading state
+       setIsLoading(false)
+diff --git a/maglo/components/auths/sign-up-form.tsx b/maglo/components/auths/sign-up-form.tsx
+index 0a38acf..d8d7857 100644
+--- a/maglo/components/auths/sign-up-form.tsx
++++ b/maglo/components/auths/sign-up-form.tsx
+@@ -67,19 +67,6 @@ export default function SignUpForm({ onToggle }: SignUpFormProps) {
+       // Import account from appwrite
+       const { account, ID } = await import("@/lib/appwrite")
+       
+-      // Clean up any existing sessions first
+-      try {
+-        const sessions = await account.listSessions()
+-        if (sessions.sessions.length > 0) {
+-          console.log('🧹 Cleaning up existing sessions')
+-          for (const session of sessions.sessions) {
+-            await account.deleteSession(session.$id)
+-          }
+-        }
+-      } catch (error) {
+-        console.log('ℹ️ No existing sessions')
+-      }
+-
+       console.log('🆕 Creating account for:', email)
+       await account.create(ID.unique(), email, password, fullName)
+       console.log('✅ Account created')
+@@ -95,7 +82,8 @@ export default function SignUpForm({ onToggle }: SignUpFormProps) {
+       
+     } catch (error: any) {
+       console.error('❌ Signup error:', error)
+-      addToast(error.message || "Sign up failed. Please try again.", "error")
++      const { getAppwriteErrorMessage } = await import("@/lib/appwrite")
++      addToast(getAppwriteErrorMessage(error, "Sign up failed. Please try again."), "error")
+     } finally {
+       setIsLoading(false)
+     }
+diff --git a/maglo/lib/appwrite.ts b/maglo/lib/appwrite.ts
+index a0deb56..e583a07 100644
+--- a/maglo/lib/appwrite.ts
++++ b/maglo/lib/appwrite.ts
+@@ -14,4 +14,29 @@ export const INVOICES_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_INVOICES_
+ export const USERS_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_USERS_COLLECTION_ID || '';
+ 
+ export { ID };
++
++/**
++ * Turns Appwrite SDK errors into messages a person can act on.
++ * "Network request failed" / "Failed to fetch" almost always means the browser
++ * blocked the call (CORS) because the current hostname is not registered as a
++ * Web platform in the Appwrite project, or the project ID / endpoint is wrong.
++ */
++export function getAppwriteErrorMessage(error: any, fallback = 'Something went wrong. Please try again.'): string {
++  const msg: string = error?.message || '';
++  const isNetwork =
++    !error?.code &&
++    /network|failed to fetch|load failed|cors/i.test(msg || 'network');
++  if (isNetwork) {
++    const host = typeof window !== 'undefined' ? window.location.hostname : 'this site';
++    console.error(
++      `[Appwrite] Network error. Add "${host}" as a Web platform in Appwrite Console -> Overview -> Add platform -> Web. ` +
++        `Endpoint: ${process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT || 'https://cloud.appwrite.io/v1'}`
++    );
++    return `Cannot reach the server. If you are the developer: register "${host}" as a Web platform in your Appwrite project and check the project ID/endpoint.`;
++  }
++  if (error?.code === 409) return 'An account with this email already exists. Please sign in.';
++  if (error?.code === 429) return 'Too many attempts. Please wait a minute and try again.';
++  return msg || fallback;
++}
++
+ export default client;
+\ No newline at end of file
+diff --git a/maglo/next.config.js b/maglo/next.config.js
+index da491d4..3ad74af 100644
+--- a/maglo/next.config.js
++++ b/maglo/next.config.js
+@@ -1,10 +1,5 @@
+ /** @type {import('next').NextConfig} */
+-const nextConfig = {
+-  // Expose environment variables to middleware
+-  env: {
+-    NEXT_PUBLIC_APPWRITE_PROJECT_ID: process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID,
+-    NEXT_PUBLIC_APPWRITE_ENDPOINT: process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT,
+-  },
+-};
++// NEXT_PUBLIC_* variables are inlined automatically by Next.js, no "env" block needed.
++const nextConfig = {};
+ 
+-module.exports = nextConfig;
+\ No newline at end of file
++module.exports = nextConfig;

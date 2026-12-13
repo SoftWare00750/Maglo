@@ -67,19 +67,6 @@ export default function SignUpForm({ onToggle }: SignUpFormProps) {
       // Import account from appwrite
       const { account, ID } = await import("@/lib/appwrite")
       
-      // Clean up any existing sessions first
-      try {
-        const sessions = await account.listSessions()
-        if (sessions.sessions.length > 0) {
-          console.log('🧹 Cleaning up existing sessions')
-          for (const session of sessions.sessions) {
-            await account.deleteSession(session.$id)
-          }
-        }
-      } catch (error) {
-        console.log('ℹ️ No existing sessions')
-      }
-
       console.log('🆕 Creating account for:', email)
       await account.create(ID.unique(), email, password, fullName)
       console.log('✅ Account created')
@@ -95,7 +82,8 @@ export default function SignUpForm({ onToggle }: SignUpFormProps) {
       
     } catch (error: any) {
       console.error('❌ Signup error:', error)
-      addToast(error.message || "Sign up failed. Please try again.", "error")
+      const { getAppwriteErrorMessage } = await import("@/lib/appwrite")
+      addToast(getAppwriteErrorMessage(error, "Sign up failed. Please try again."), "error")
     } finally {
       setIsLoading(false)
     }

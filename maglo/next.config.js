@@ -1,10 +1,5 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {
-  // Expose environment variables to middleware
-  env: {
-    NEXT_PUBLIC_APPWRITE_PROJECT_ID: process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID,
-    NEXT_PUBLIC_APPWRITE_ENDPOINT: process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT,
-  },
-};
+// NEXT_PUBLIC_* variables are inlined automatically by Next.js, no "env" block needed.
+const nextConfig = {};
 
 module.exports = nextConfig;

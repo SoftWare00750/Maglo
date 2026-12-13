@@ -80,7 +80,8 @@ export default function SignInForm({ onToggle }: SignInFormProps) {
       
     } catch (error: any) {
       console.error("Login error:", error)
-      addToast(error.message || "Sign in failed. Please try again.", "error")
+      const { getAppwriteErrorMessage } = await import("@/lib/appwrite")
+      addToast(getAppwriteErrorMessage(error, "Sign in failed. Please try again."), "error")
     } finally {
       // IMPORTANT: Always reset loading state
       setIsLoading(false)
