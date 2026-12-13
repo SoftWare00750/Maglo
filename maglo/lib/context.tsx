@@ -5,6 +5,7 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from "
 import { account, databases, ID, DATABASE_ID, INVOICES_COLLECTION_ID } from "./appwrite"
 import { Query } from "appwrite"
 import { MobileNavProvider } from "./use-mobile-nav"
+import type { UserPrefs } from "./prefs"
 
 export interface Invoice {
   id: string
@@ -35,6 +36,22 @@ export interface User {
   name: string
   email: string
   avatar?: string
+  emailVerified?: boolean
+  createdAt?: string
+  prefs: UserPrefs
+}
+
+// Convert an Appwrite account object into our User shape
+function toUser(acc: any): User {
+  return {
+    id: acc.$id,
+    name: acc.name,
+    email: acc.email,
+    avatar: (acc.name || acc.email || "?").substring(0, 2).toUpperCase(),
+    emailVerified: acc.emailVerification,
+    createdAt: acc.$createdAt,
+    prefs: (acc.prefs || {}) as UserPrefs,
+  }
 }
 
 interface MagloContextType {
@@ -75,19 +92,14 @@ export function MagloProvider({ children }: { children: ReactNode }) {
     } else {
       setInvoices([])
     }
-  }, [user])
+  }, [user?.id])
 
   const checkAuth = async () => {
     try {
       const session = await account.get()
       console.log('✅ Active session found:', session.$id)
       
-      const authenticatedUser = {
-        id: session.$id,
-        name: session.name,
-        email: session.email,
-        avatar: session.name.substring(0, 2).toUpperCase(),
-      }
+      const authenticatedUser = toUser(session)
       
       setUser(authenticatedUser)
     } catch (error) {
@@ -120,12 +132,7 @@ export function MagloProvider({ children }: { children: ReactNode }) {
       const userData = await account.get()
       console.log('✅ User data retrieved:', userData.$id)
       
-      const authenticatedUser = {
-        id: userData.$id,
-        name: userData.name,
-        email: userData.email,
-        avatar: userData.name.substring(0, 2).toUpperCase(),
-      }
+      const authenticatedUser = toUser(userData)
       
       setUser(authenticatedUser)
       console.log('✅ User state updated:', authenticatedUser.email)
@@ -163,12 +170,7 @@ export function MagloProvider({ children }: { children: ReactNode }) {
       console.log('✅ Session created:', session.$id)
       
       const userData = await account.get()
-      const authenticatedUser = {
-        id: userData.$id,
-        name: userData.name,
-        email: userData.email,
-        avatar: userData.name.substring(0, 2).toUpperCase(),
-      }
+      const authenticatedUser = toUser(userData)
       
       setUser(authenticatedUser)
       console.log('✅ User registered and logged in:', authenticatedUser.email)

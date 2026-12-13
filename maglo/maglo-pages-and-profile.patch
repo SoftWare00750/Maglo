@@ -1,0 +1,1627 @@
+diff --git a/maglo/app/help/page.tsx b/maglo/app/help/page.tsx
+index b9d3a16..6b985d3 100644
+--- a/maglo/app/help/page.tsx
++++ b/maglo/app/help/page.tsx
+@@ -1,10 +1,176 @@
+ "use client"
+ 
++import { useState } from "react"
++import Link from "next/link"
++import { Search, FilePlus, Wallet, Settings, UserCog, ChevronDown, Mail, type LucideIcon } from "lucide-react"
++import AppShell from "@/components/layout/app-shell"
++import { Card } from "@/components/ui/card"
++import { Button } from "@/components/ui/button"
++import { Input } from "@/components/ui/input"
++import { ToastContainer } from "@/components/toasts/toast-container"
++import { useMaglo } from "@/lib/context"
++import { useToast } from "@/lib/toast"
++
++const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || ""
++
++const GUIDES: { icon: LucideIcon; title: string; text: string; href: string }[] = [
++  { icon: FilePlus, title: "Create an invoice", text: "Add a client, line items and VAT, then send it.", href: "/invoices/create" },
++  { icon: Wallet, title: "Set up wallets", text: "Track balances across bank, cash and mobile money.", href: "/wallets" },
++  { icon: Settings, title: "Tune your settings", text: "Default VAT, notifications and password.", href: "/settings" },
++  { icon: UserCog, title: "Update your profile", text: "Change your name, email, phone and company.", href: "/profile/edit" },
++]
++
++const FAQS: { q: string; a: string }[] = [
++  {
++    q: "How do I create an invoice?",
++    a: "Go to Invoices and click Create Invoice. Enter the client's details, add your line items, set the due date and VAT rate, and save. The subtotal, VAT and total are calculated for you.",
++  },
++  {
++    q: "How do I mark an invoice as paid?",
++    a: "Open the Invoices page, click the three-dot menu on the invoice row and choose Mark as Paid. You can also switch it back to Pending or Unpaid there.",
++  },
++  {
++    q: "How is VAT calculated?",
++    a: "VAT is the VAT rate multiplied by the invoice subtotal. The default rate is 5%, and you can change that default under Settings. You can still adjust the rate on each invoice. The dashboard counts VAT only from paid invoices.",
++  },
++  {
++    q: "What do the transaction statuses mean?",
++    a: "Each invoice appears on the Transactions page. Completed means the invoice is paid, Pending means it is awaiting payment, and Overdue means it is unpaid and past its due date.",
++  },
++  {
++    q: "Do wallets move real money?",
++    a: "No. Wallets are a record-keeping tool. They show the balances you enter yourself, so you can see your total in one place. Update a balance by editing the wallet.",
++  },
++  {
++    q: "How do I change my name or email?",
++    a: "Click your name at the top right and choose Edit profile. Changing your email requires your current password.",
++  },
++  {
++    q: "How do I change my password?",
++    a: "Go to Settings, scroll to Change password, enter your current password and the new one (at least 8 characters).",
++  },
++  {
++    q: "Can I export my transactions?",
++    a: "Yes. On the Transactions page, click Export CSV. It exports the transactions that match your current search and filters.",
++  },
++]
++
++function HelpContent() {
++  const { user } = useMaglo()
++  const { toasts, addToast, removeToast } = useToast()
++  const [query, setQuery] = useState("")
++  const [open, setOpen] = useState<number | null>(0)
++  const [subject, setSubject] = useState("")
++  const [message, setMessage] = useState("")
++
++  const q = query.trim().toLowerCase()
++  const faqs = FAQS.filter((f) => !q || f.q.toLowerCase().includes(q) || f.a.toLowerCase().includes(q))
++
++  const contact = (e: React.FormEvent) => {
++    e.preventDefault()
++    if (!subject.trim() || !message.trim()) {
++      addToast("Please add a subject and a message", "error")
++      return
++    }
++    if (!SUPPORT_EMAIL) {
++      addToast("Support email is not configured yet.", "warning")
++      return
++    }
++    const body = `${message}\n\n— ${user?.name} (${user?.email})`
++    window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
++  }
++
++  return (
++    <>
++      <div className="max-w-4xl space-y-8">
++        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
++          {GUIDES.map(({ icon: Icon, title, text, href }) => (
++            <Link key={title} href={href}>
++              <Card className="bg-white p-5 h-full hover:shadow-md transition-shadow flex gap-4">
++                <div className="p-2.5 bg-primary/20 rounded-lg h-fit">
++                  <Icon size={20} />
++                </div>
++                <div>
++                  <p className="font-semibold text-foreground">{title}</p>
++                  <p className="text-sm text-muted-foreground">{text}</p>
++                </div>
++              </Card>
++            </Link>
++          ))}
++        </div>
++
++        <section>
++          <h2 className="text-lg font-semibold text-foreground mb-3">Frequently asked questions</h2>
++          <div className="relative mb-4">
++            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
++            <input
++              type="text"
++              placeholder="Search help articles"
++              value={query}
++              onChange={(e) => setQuery(e.target.value)}
++              className="w-full pl-10 pr-4 py-2.5 bg-white border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary"
++            />
++          </div>
++
++          {faqs.length === 0 ? (
++            <Card className="bg-white p-8 text-center text-sm text-muted-foreground">No articles match “{query}”. Try different words or contact support below.</Card>
++          ) : (
++            <Card className="bg-white divide-y divide-border">
++              {faqs.map((f, i) => {
++                const isOpen = open === i || !!q
++                return (
++                  <div key={f.q}>
++                    <button
++                      type="button"
++                      onClick={() => setOpen(open === i ? null : i)}
++                      aria-expanded={isOpen}
++                      className="w-full flex items-center justify-between gap-4 text-left px-5 py-4 hover:bg-secondary/40 transition-colors"
++                    >
++                      <span className="font-medium text-foreground text-sm sm:text-base">{f.q}</span>
++                      <ChevronDown size={18} className={`flex-shrink-0 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
++                    </button>
++                    {isOpen && <p className="px-5 pb-4 text-sm text-muted-foreground">{f.a}</p>}
++                  </div>
++                )
++              })}
++            </Card>
++          )}
++        </section>
++
++        <section>
++          <form onSubmit={contact}>
++            <Card className="bg-white p-5 sm:p-8 space-y-4">
++              <div className="flex items-center gap-3">
++                <Mail size={20} className="text-muted-foreground" />
++                <div>
++                  <h2 className="text-lg font-semibold text-foreground">Still need help?</h2>
++                  <p className="text-sm text-muted-foreground">Send us a message and we will get back to you by email.</p>
++                </div>
++              </div>
++              <Input placeholder="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
++              <textarea
++                rows={5}
++                placeholder="Describe your issue"
++                value={message}
++                onChange={(e) => setMessage(e.target.value)}
++                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
++              />
++              <div className="flex justify-end">
++                <Button type="submit">Send message</Button>
++              </div>
++            </Card>
++          </form>
++        </section>
++      </div>
++      <ToastContainer toasts={toasts} onRemove={removeToast} />
++    </>
++  )
++}
++
+ export default function HelpPage() {
+   return (
+-    <div className="p-8">
+-      <h1 className="text-3xl font-bold text-foreground">Help & Support</h1>
+-      <p className="text-muted-foreground mt-4">Help page coming soon...</p>
+-    </div>
++    <AppShell title="Help & Support">
++      <HelpContent />
++    </AppShell>
+   )
+ }
+diff --git a/maglo/app/invoices/create/page.tsx b/maglo/app/invoices/create/page.tsx
+index 57e8b38..8959ed4 100644
+--- a/maglo/app/invoices/create/page.tsx
++++ b/maglo/app/invoices/create/page.tsx
+@@ -24,7 +24,7 @@ interface FormItem {
+ 
+ export default function CreateInvoicePage() {
+   const router = useRouter()
+-  const { addInvoice } = useMaglo()
++  const { addInvoice, user } = useMaglo()
+   const { toasts, addToast, removeToast } = useToast()
+   const [clientName, setClientName] = useState("")
+   const [clientEmail, setClientEmail] = useState("")
+@@ -40,6 +40,12 @@ export default function CreateInvoicePage() {
+     document.title = "Create Invoice - Maglo"
+   }, [])
+ 
++  // Pre-fill the VAT rate with the user's default from Settings
++  const defaultVat = user?.prefs?.defaultVat
++  useEffect(() => {
++    if (defaultVat !== undefined) setVat(String(defaultVat))
++  }, [defaultVat])
++
+   // Calculate subtotal from line items - AUTO-GENERATED
+   const calculateSubtotal = () => {
+     return items.reduce((sum, item) => sum + item.amount, 0)
+diff --git a/maglo/app/profile/edit/page.tsx b/maglo/app/profile/edit/page.tsx
+new file mode 100644
+index 0000000..81b2e81
+--- /dev/null
++++ b/maglo/app/profile/edit/page.tsx
+@@ -0,0 +1,161 @@
++"use client"
++
++import type React from "react"
++import { useState } from "react"
++import Link from "next/link"
++import { useRouter } from "next/navigation"
++import AppShell from "@/components/layout/app-shell"
++import { Card } from "@/components/ui/card"
++import { Button } from "@/components/ui/button"
++import { Input } from "@/components/ui/input"
++import { Avatar, AvatarFallback } from "@/components/ui/avatar"
++import { ToastContainer } from "@/components/toasts/toast-container"
++import { useMaglo } from "@/lib/context"
++import { useToast } from "@/lib/toast"
++import { account, getAppwriteErrorMessage } from "@/lib/appwrite"
++import { savePrefs } from "@/lib/prefs"
++
++function EditProfileForm() {
++  const { user, checkAuth } = useMaglo()
++  const router = useRouter()
++  const { toasts, addToast, removeToast } = useToast()
++
++  const [name, setName] = useState(user?.name ?? "")
++  const [email, setEmail] = useState(user?.email ?? "")
++  const [phone, setPhone] = useState(user?.prefs.phone ?? "")
++  const [company, setCompany] = useState(user?.prefs.company ?? "")
++  const [bio, setBio] = useState(user?.prefs.bio ?? "")
++  const [password, setPassword] = useState("")
++  const [errors, setErrors] = useState<Record<string, string>>({})
++  const [saving, setSaving] = useState(false)
++
++  if (!user) return null
++
++  const emailChanged = email.trim().toLowerCase() !== user.email.toLowerCase()
++
++  const validate = () => {
++    const e: Record<string, string> = {}
++    if (name.trim().length < 2) e.name = "Name must be at least 2 characters"
++    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Please enter a valid email"
++    if (emailChanged && !password) e.password = "Enter your current password to change your email"
++    if (phone && !/^[+\d][\d\s()-]{6,19}$/.test(phone)) e.phone = "Please enter a valid phone number"
++    if (bio.length > 300) e.bio = "Bio must be 300 characters or fewer"
++    setErrors(e)
++    return Object.keys(e).length === 0
++  }
++
++  const handleSubmit = async (ev: React.FormEvent) => {
++    ev.preventDefault()
++    if (!validate()) {
++      addToast("Please fix the errors below", "error")
++      return
++    }
++
++    setSaving(true)
++    try {
++      // Email first: it is the step most likely to fail (wrong password / email taken)
++      if (emailChanged) await account.updateEmail(email.trim(), password)
++      if (name.trim() !== user.name) await account.updateName(name.trim())
++      await savePrefs({ phone: phone.trim(), company: company.trim(), bio: bio.trim() })
++      await checkAuth()
++
++      addToast("Profile updated", "success")
++      setTimeout(() => router.push("/profile"), 800)
++    } catch (error: any) {
++      console.error("Update profile error:", error)
++      addToast(getAppwriteErrorMessage(error, "Could not update profile. Please try again."), "error")
++    } finally {
++      setSaving(false)
++    }
++  }
++
++  const label = "text-sm font-medium text-foreground"
++  const err = "text-xs text-red-500 mt-1"
++
++  return (
++    <>
++      <form onSubmit={handleSubmit} className="max-w-3xl">
++        <Card className="bg-white p-5 sm:p-8 space-y-6">
++          <div className="flex items-center gap-4">
++            <Avatar className="w-16 h-16 bg-primary text-primary-foreground">
++              <AvatarFallback>
++                <span className="text-xl font-bold">{name.trim().substring(0, 2).toUpperCase() || "?"}</span>
++              </AvatarFallback>
++            </Avatar>
++            <p className="text-sm text-muted-foreground">Your avatar is generated from your initials.</p>
++          </div>
++
++          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
++            <div className="space-y-2">
++              <label className={label}>Full name</label>
++              <Input value={name} onChange={(e) => setName(e.target.value)} disabled={saving} className={errors.name ? "border-red-500" : ""} />
++              {errors.name && <p className={err}>{errors.name}</p>}
++            </div>
++
++            <div className="space-y-2">
++              <label className={label}>Email</label>
++              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={saving} className={errors.email ? "border-red-500" : ""} />
++              {errors.email && <p className={err}>{errors.email}</p>}
++            </div>
++
++            <div className="space-y-2">
++              <label className={label}>Phone</label>
++              <Input type="tel" placeholder="+234 800 000 0000" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={saving} className={errors.phone ? "border-red-500" : ""} />
++              {errors.phone && <p className={err}>{errors.phone}</p>}
++            </div>
++
++            <div className="space-y-2">
++              <label className={label}>Company</label>
++              <Input placeholder="Your business name" value={company} onChange={(e) => setCompany(e.target.value)} disabled={saving} />
++            </div>
++          </div>
++
++          <div className="space-y-2">
++            <label className={label}>Bio</label>
++            <textarea
++              rows={4}
++              value={bio}
++              onChange={(e) => setBio(e.target.value)}
++              disabled={saving}
++              placeholder="A short description about you or your business"
++              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
++            />
++            <div className="flex justify-between">
++              {errors.bio ? <p className={err}>{errors.bio}</p> : <span />}
++              <p className="text-xs text-muted-foreground">{bio.length}/300</p>
++            </div>
++          </div>
++
++          {emailChanged && (
++            <div className="space-y-2 rounded-lg bg-orange-50 border border-orange-200 p-4">
++              <label className={label}>Current password</label>
++              <p className="text-xs text-muted-foreground">Required to change your email address.</p>
++              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={saving} className={errors.password ? "border-red-500" : ""} />
++              {errors.password && <p className={err}>{errors.password}</p>}
++            </div>
++          )}
++
++          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
++            <Link href="/profile">
++              <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={saving}>
++                Cancel
++              </Button>
++            </Link>
++            <Button type="submit" className="w-full sm:w-auto" disabled={saving}>
++              {saving ? "Saving..." : "Save changes"}
++            </Button>
++          </div>
++        </Card>
++      </form>
++      <ToastContainer toasts={toasts} onRemove={removeToast} />
++    </>
++  )
++}
++
++export default function EditProfilePage() {
++  return (
++    <AppShell title="Edit Profile">
++      <EditProfileForm />
++    </AppShell>
++  )
++}
+diff --git a/maglo/app/profile/page.tsx b/maglo/app/profile/page.tsx
+new file mode 100644
+index 0000000..ebc82c1
+--- /dev/null
++++ b/maglo/app/profile/page.tsx
+@@ -0,0 +1,100 @@
++"use client"
++
++import Link from "next/link"
++import { Mail, Phone, Building2, CalendarDays, BadgeCheck, ShieldAlert, Pencil } from "lucide-react"
++import AppShell from "@/components/layout/app-shell"
++import { Card } from "@/components/ui/card"
++import { Button } from "@/components/ui/button"
++import { Avatar, AvatarFallback } from "@/components/ui/avatar"
++import { useMaglo } from "@/lib/context"
++import { formatCurrency } from "@/lib/format"
++
++function ProfileContent() {
++  const { user, invoices, getTotalInvoices } = useMaglo()
++  if (!user) return null
++
++  const joined = user.createdAt
++    ? new Date(user.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
++    : "—"
++
++  const rows = [
++    { icon: Mail, label: "Email", value: user.email },
++    { icon: Phone, label: "Phone", value: user.prefs.phone },
++    { icon: Building2, label: "Company", value: user.prefs.company },
++    { icon: CalendarDays, label: "Member since", value: joined },
++  ]
++
++  return (
++    <div className="max-w-3xl space-y-6">
++      <Card className="bg-white p-5 sm:p-8">
++        <div className="flex flex-col sm:flex-row sm:items-center gap-5">
++          <Avatar className="w-20 h-20 sm:w-24 sm:h-24 bg-primary text-primary-foreground">
++            <AvatarFallback>
++              <span className="text-2xl sm:text-3xl font-bold">{user.avatar}</span>
++            </AvatarFallback>
++          </Avatar>
++          <div className="flex-1 min-w-0">
++            <h2 className="text-2xl font-bold text-foreground truncate">{user.name}</h2>
++            <p className="text-muted-foreground truncate">{user.email}</p>
++            <span
++              className={`mt-2 inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${
++                user.emailVerified ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-700"
++              }`}
++            >
++              {user.emailVerified ? <BadgeCheck size={14} /> : <ShieldAlert size={14} />}
++              {user.emailVerified ? "Email verified" : "Email not verified"}
++            </span>
++          </div>
++          <Link href="/profile/edit">
++            <Button className="w-full sm:w-auto gap-2">
++              <Pencil size={16} /> Edit profile
++            </Button>
++          </Link>
++        </div>
++
++        {user.prefs.bio && (
++          <div className="mt-6 pt-6 border-t border-border">
++            <h3 className="text-sm font-semibold text-foreground mb-1">About</h3>
++            <p className="text-sm text-muted-foreground whitespace-pre-line">{user.prefs.bio}</p>
++          </div>
++        )}
++      </Card>
++
++      <Card className="bg-white p-5 sm:p-8">
++        <h3 className="text-lg font-semibold text-foreground mb-4">Details</h3>
++        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-5">
++          {rows.map(({ icon: Icon, label, value }) => (
++            <div key={label} className="flex items-start gap-3 min-w-0">
++              <div className="p-2 bg-secondary rounded-lg">
++                <Icon size={16} className="text-muted-foreground" />
++              </div>
++              <div className="min-w-0">
++                <dt className="text-xs text-muted-foreground">{label}</dt>
++                <dd className="text-sm font-medium text-foreground truncate">{value || "Not set"}</dd>
++              </div>
++            </div>
++          ))}
++        </dl>
++      </Card>
++
++      <div className="grid grid-cols-2 gap-4">
++        <Card className="bg-white p-5">
++          <p className="text-xs text-muted-foreground">Invoices created</p>
++          <p className="text-2xl font-bold text-foreground mt-1">{invoices.length}</p>
++        </Card>
++        <Card className="bg-white p-5">
++          <p className="text-xs text-muted-foreground">Total invoiced</p>
++          <p className="text-2xl font-bold text-foreground mt-1">{formatCurrency(getTotalInvoices())}</p>
++        </Card>
++      </div>
++    </div>
++  )
++}
++
++export default function ProfilePage() {
++  return (
++    <AppShell title="My Profile">
++      <ProfileContent />
++    </AppShell>
++  )
++}
+diff --git a/maglo/app/settings/page.tsx b/maglo/app/settings/page.tsx
+index 7cef2ea..6810414 100644
+--- a/maglo/app/settings/page.tsx
++++ b/maglo/app/settings/page.tsx
+@@ -1,10 +1,215 @@
+ "use client"
+ 
+-export default function SettingsPage() {
++import type React from "react"
++import { useState } from "react"
++import Link from "next/link"
++import { LogOut } from "lucide-react"
++import AppShell from "@/components/layout/app-shell"
++import { Card } from "@/components/ui/card"
++import { Button } from "@/components/ui/button"
++import { Input } from "@/components/ui/input"
++import { ToastContainer } from "@/components/toasts/toast-container"
++import { useMaglo } from "@/lib/context"
++import { useToast } from "@/lib/toast"
++import { account, getAppwriteErrorMessage } from "@/lib/appwrite"
++import { savePrefs, DEFAULT_NOTIFICATIONS, type NotificationPrefs } from "@/lib/prefs"
++
++function Toggle({ checked, onChange, label, description }: { checked: boolean; onChange: (v: boolean) => void; label: string; description: string }) {
+   return (
+-    <div className="p-8">
+-      <h1 className="text-3xl font-bold text-foreground">Settings</h1>
+-      <p className="text-muted-foreground mt-4">Settings page coming soon...</p>
++    <div className="flex items-center justify-between gap-4 py-3">
++      <div>
++        <p className="text-sm font-medium text-foreground">{label}</p>
++        <p className="text-xs text-muted-foreground">{description}</p>
++      </div>
++      <button
++        type="button"
++        role="switch"
++        aria-checked={checked}
++        aria-label={label}
++        onClick={() => onChange(!checked)}
++        className={`relative flex-shrink-0 w-11 h-6 rounded-full transition-colors ${checked ? "bg-primary" : "bg-gray-300"}`}
++      >
++        <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${checked ? "translate-x-5" : ""}`} />
++      </button>
+     </div>
+   )
+ }
++
++function SettingsContent() {
++  const { user, checkAuth } = useMaglo()
++  const { toasts, addToast, removeToast } = useToast()
++
++  // Preferences
++  const [defaultVat, setDefaultVat] = useState(String(user?.prefs.defaultVat ?? 5))
++  const [notifications, setNotifications] = useState<NotificationPrefs>({ ...DEFAULT_NOTIFICATIONS, ...user?.prefs.notifications })
++  const [savingPrefs, setSavingPrefs] = useState(false)
++  const [vatError, setVatError] = useState("")
++
++  // Password
++  const [currentPassword, setCurrentPassword] = useState("")
++  const [newPassword, setNewPassword] = useState("")
++  const [confirmPassword, setConfirmPassword] = useState("")
++  const [pwErrors, setPwErrors] = useState<Record<string, string>>({})
++  const [savingPw, setSavingPw] = useState(false)
++  const [signingOut, setSigningOut] = useState(false)
++
++  if (!user) return null
++
++  const savePreferences = async (e: React.FormEvent) => {
++    e.preventDefault()
++    const vat = Number.parseFloat(defaultVat)
++    if (!Number.isFinite(vat) || vat < 0 || vat > 100) {
++      setVatError("Enter a VAT rate between 0 and 100")
++      return
++    }
++    setVatError("")
++    setSavingPrefs(true)
++    try {
++      await savePrefs({ defaultVat: vat, notifications })
++      await checkAuth()
++      addToast("Preferences saved", "success")
++    } catch (err: any) {
++      addToast(getAppwriteErrorMessage(err, "Could not save preferences."), "error")
++    } finally {
++      setSavingPrefs(false)
++    }
++  }
++
++  const changePassword = async (e: React.FormEvent) => {
++    e.preventDefault()
++    const errs: Record<string, string> = {}
++    if (!currentPassword) errs.current = "Enter your current password"
++    if (newPassword.length < 8) errs.next = "Password must be at least 8 characters"
++    else if (newPassword === currentPassword) errs.next = "New password must be different"
++    if (confirmPassword !== newPassword) errs.confirm = "Passwords do not match"
++    setPwErrors(errs)
++    if (Object.keys(errs).length) return
++
++    setSavingPw(true)
++    try {
++      await account.updatePassword(newPassword, currentPassword)
++      setCurrentPassword("")
++      setNewPassword("")
++      setConfirmPassword("")
++      addToast("Password updated", "success")
++    } catch (err: any) {
++      addToast(getAppwriteErrorMessage(err, "Could not update password."), "error")
++    } finally {
++      setSavingPw(false)
++    }
++  }
++
++  const signOutOtherDevices = async () => {
++    setSigningOut(true)
++    try {
++      const { sessions } = await account.listSessions()
++      const others = sessions.filter((s) => !s.current)
++      await Promise.all(others.map((s) => account.deleteSession(s.$id)))
++      addToast(others.length ? `Signed out of ${others.length} other device${others.length > 1 ? "s" : ""}` : "No other devices are signed in", "success")
++    } catch (err: any) {
++      addToast(getAppwriteErrorMessage(err, "Could not sign out other devices."), "error")
++    } finally {
++      setSigningOut(false)
++    }
++  }
++
++  const err = "text-xs text-red-500"
++
++  return (
++    <>
++      <div className="max-w-3xl space-y-6">
++        {/* Account */}
++        <Card className="bg-white p-5 sm:p-8">
++          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
++            <div className="min-w-0">
++              <h2 className="text-lg font-semibold text-foreground">Account</h2>
++              <p className="text-sm text-muted-foreground truncate">
++                {user.name} · {user.email}
++              </p>
++            </div>
++            <Link href="/profile/edit">
++              <Button variant="outline" className="w-full sm:w-auto">
++                Edit profile
++              </Button>
++            </Link>
++          </div>
++        </Card>
++
++        {/* Preferences */}
++        <form onSubmit={savePreferences}>
++          <Card className="bg-white p-5 sm:p-8">
++            <h2 className="text-lg font-semibold text-foreground">Invoice preferences</h2>
++            <div className="mt-4 max-w-xs space-y-2">
++              <label className="text-sm font-medium text-foreground">Default VAT rate (%)</label>
++              <Input type="number" min={0} max={100} step="0.1" value={defaultVat} onChange={(e) => setDefaultVat(e.target.value)} disabled={savingPrefs} className={vatError ? "border-red-500" : ""} />
++              {vatError ? <p className={err}>{vatError}</p> : <p className="text-xs text-muted-foreground">Pre-filled when you create a new invoice.</p>}
++            </div>
++
++            <h2 className="text-lg font-semibold text-foreground mt-8">Notifications</h2>
++            <div className="divide-y divide-border">
++              <Toggle checked={notifications.invoicePaid} onChange={(v) => setNotifications({ ...notifications, invoicePaid: v })} label="Invoice paid" description="Tell me when an invoice is marked as paid." />
++              <Toggle checked={notifications.dueReminders} onChange={(v) => setNotifications({ ...notifications, dueReminders: v })} label="Due date reminders" description="Remind me before invoices fall due." />
++              <Toggle checked={notifications.weeklySummary} onChange={(v) => setNotifications({ ...notifications, weeklySummary: v })} label="Weekly summary" description="A weekly recap of income, pending payments and VAT." />
++            </div>
++
++            <div className="flex justify-end mt-6">
++              <Button type="submit" disabled={savingPrefs}>
++                {savingPrefs ? "Saving..." : "Save preferences"}
++              </Button>
++            </div>
++          </Card>
++        </form>
++
++        {/* Security */}
++        <form onSubmit={changePassword}>
++          <Card className="bg-white p-5 sm:p-8">
++            <h2 className="text-lg font-semibold text-foreground">Change password</h2>
++            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-5">
++              <div className="space-y-2 sm:col-span-2">
++                <label className="text-sm font-medium text-foreground">Current password</label>
++                <Input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} disabled={savingPw} className={pwErrors.current ? "border-red-500" : ""} />
++                {pwErrors.current && <p className={err}>{pwErrors.current}</p>}
++              </div>
++              <div className="space-y-2">
++                <label className="text-sm font-medium text-foreground">New password</label>
++                <Input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={savingPw} className={pwErrors.next ? "border-red-500" : ""} />
++                {pwErrors.next && <p className={err}>{pwErrors.next}</p>}
++              </div>
++              <div className="space-y-2">
++                <label className="text-sm font-medium text-foreground">Confirm new password</label>
++                <Input type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={savingPw} className={pwErrors.confirm ? "border-red-500" : ""} />
++                {pwErrors.confirm && <p className={err}>{pwErrors.confirm}</p>}
++              </div>
++            </div>
++            <div className="flex justify-end mt-6">
++              <Button type="submit" disabled={savingPw}>
++                {savingPw ? "Updating..." : "Update password"}
++              </Button>
++            </div>
++          </Card>
++        </form>
++
++        <Card className="bg-white p-5 sm:p-8">
++          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
++            <div>
++              <h2 className="text-lg font-semibold text-foreground">Devices</h2>
++              <p className="text-sm text-muted-foreground">Sign out everywhere except this browser, for example if you lost a device.</p>
++            </div>
++            <Button variant="outline" onClick={signOutOtherDevices} disabled={signingOut} className="gap-2 w-full sm:w-auto">
++              <LogOut size={16} /> {signingOut ? "Signing out..." : "Sign out other devices"}
++            </Button>
++          </div>
++        </Card>
++      </div>
++      <ToastContainer toasts={toasts} onRemove={removeToast} />
++    </>
++  )
++}
++
++export default function SettingsPage() {
++  return (
++    <AppShell title="Settings">
++      <SettingsContent />
++    </AppShell>
++  )
++}
+diff --git a/maglo/app/transactions/page.tsx b/maglo/app/transactions/page.tsx
+index 5b26659..e2e531e 100644
+--- a/maglo/app/transactions/page.tsx
++++ b/maglo/app/transactions/page.tsx
+@@ -1,10 +1,271 @@
+ "use client"
+ 
++import { useMemo, useState } from "react"
++import Link from "next/link"
++import { Search, Download, ArrowDownLeft, ChevronLeft, ChevronRight } from "lucide-react"
++import AppShell from "@/components/layout/app-shell"
++import { Card } from "@/components/ui/card"
++import { Badge } from "@/components/ui/badge"
++import { Button } from "@/components/ui/button"
++import { Avatar, AvatarFallback } from "@/components/ui/avatar"
++import { useMaglo, type Invoice } from "@/lib/context"
++import { formatCurrency, formatDate, isOverdue, parseDate } from "@/lib/format"
++
++type TxStatus = "Completed" | "Pending" | "Overdue"
++
++interface Transaction {
++  id: string
++  invoiceId: string
++  invoiceNumber: string
++  client: string
++  avatar: string
++  date: string
++  dueDate: string
++  amount: number
++  vat: number
++  status: TxStatus
++}
++
++// Every invoice is an income transaction: paid = completed, otherwise pending (or overdue past its due date)
++function toTransaction(inv: Invoice): Transaction {
++  const status: TxStatus = inv.status === "Paid" ? "Completed" : isOverdue(inv.dueDate, inv.status) ? "Overdue" : "Pending"
++  return {
++    id: `tx-${inv.id}`,
++    invoiceId: inv.id,
++    invoiceNumber: inv.invoiceNumber,
++    client: inv.clientName,
++    avatar: inv.clientAvatar || inv.clientName.substring(0, 2).toUpperCase(),
++    date: inv.issuedDate,
++    dueDate: inv.dueDate,
++    amount: inv.total,
++    vat: inv.vatAmount,
++    status,
++  }
++}
++
++const STATUS_STYLE: Record<TxStatus, string> = {
++  Completed: "bg-green-100 text-green-700",
++  Pending: "bg-orange-100 text-orange-700",
++  Overdue: "bg-red-100 text-red-700",
++}
++
++const PAGE_SIZE = 10
++
++function TransactionsContent() {
++  const { invoices } = useMaglo()
++  const [search, setSearch] = useState("")
++  const [status, setStatus] = useState<"All" | TxStatus>("All")
++  const [sort, setSort] = useState<"newest" | "oldest" | "highest" | "lowest">("newest")
++  const [page, setPage] = useState(1)
++
++  const all = useMemo(() => invoices.map(toTransaction), [invoices])
++
++  const totals = useMemo(() => {
++    const sum = (s: TxStatus) => all.filter((t) => t.status === s).reduce((a, t) => a + t.amount, 0)
++    return {
++      received: sum("Completed"),
++      pending: sum("Pending"),
++      overdue: sum("Overdue"),
++      vat: all.filter((t) => t.status === "Completed").reduce((a, t) => a + t.vat, 0),
++    }
++  }, [all])
++
++  const filtered = useMemo(() => {
++    const q = search.trim().toLowerCase()
++    const list = all.filter(
++      (t) =>
++        (status === "All" || t.status === status) &&
++        (!q || t.client.toLowerCase().includes(q) || t.invoiceNumber.toLowerCase().includes(q))
++    )
++    const time = (t: Transaction) => parseDate(t.date)?.getTime() ?? 0
++    return list.sort((a, b) =>
++      sort === "newest" ? time(b) - time(a) : sort === "oldest" ? time(a) - time(b) : sort === "highest" ? b.amount - a.amount : a.amount - b.amount
++    )
++  }, [all, search, status, sort])
++
++  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
++  const current = Math.min(page, pageCount)
++  const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
++
++  const exportCsv = () => {
++    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
++    const header = ["Invoice", "Client", "Date", "Due date", "Amount", "VAT", "Status"]
++    const lines = filtered.map((t) => [t.invoiceNumber, t.client, t.date, t.dueDate, t.amount.toFixed(2), t.vat.toFixed(2), t.status].map(esc).join(","))
++    const blob = new Blob([[header.map(esc).join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" })
++    const url = URL.createObjectURL(blob)
++    const a = document.createElement("a")
++    a.href = url
++    a.download = `maglo-transactions-${new Date().toISOString().split("T")[0]}.csv`
++    a.click()
++    URL.revokeObjectURL(url)
++  }
++
++  const summary = [
++    { label: "Received", value: totals.received, color: "text-green-600" },
++    { label: "Pending", value: totals.pending, color: "text-orange-600" },
++    { label: "Overdue", value: totals.overdue, color: "text-red-600" },
++    { label: "VAT collected", value: totals.vat, color: "text-foreground" },
++  ]
++
++  const field =
++    "bg-secondary border border-border rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
++
++  return (
++    <>
++      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
++        {summary.map((s) => (
++          <Card key={s.label} className="bg-white p-4 sm:p-5">
++            <p className="text-xs sm:text-sm text-muted-foreground">{s.label}</p>
++            <p className={`text-lg sm:text-2xl font-bold mt-1 break-words ${s.color}`}>{formatCurrency(s.value)}</p>
++          </Card>
++        ))}
++      </div>
++
++      <div className="flex flex-col lg:flex-row gap-3 mb-4">
++        <div className="relative flex-1">
++          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
++          <input
++            type="text"
++            placeholder="Search by client or invoice number"
++            value={search}
++            onChange={(e) => {
++              setSearch(e.target.value)
++              setPage(1)
++            }}
++            className={`${field} w-full pl-10 pr-4 py-2.5`}
++          />
++        </div>
++        <select
++          value={status}
++          onChange={(e) => {
++            setStatus(e.target.value as typeof status)
++            setPage(1)
++          }}
++          className={`${field} px-3 py-2.5`}
++          aria-label="Filter by status"
++        >
++          <option value="All">All statuses</option>
++          <option value="Completed">Completed</option>
++          <option value="Pending">Pending</option>
++          <option value="Overdue">Overdue</option>
++        </select>
++        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className={`${field} px-3 py-2.5`} aria-label="Sort">
++          <option value="newest">Newest first</option>
++          <option value="oldest">Oldest first</option>
++          <option value="highest">Highest amount</option>
++          <option value="lowest">Lowest amount</option>
++        </select>
++        <Button variant="outline" onClick={exportCsv} disabled={filtered.length === 0} className="gap-2 h-auto py-2.5">
++          <Download size={16} /> Export CSV
++        </Button>
++      </div>
++
++      {filtered.length === 0 ? (
++        <Card className="bg-white p-10 text-center">
++          <p className="font-medium text-foreground">{all.length === 0 ? "No transactions yet" : "No transactions match your filters"}</p>
++          <p className="text-sm text-muted-foreground mt-1">
++            {all.length === 0 ? "Transactions appear here as you create invoices." : "Try a different search or status."}
++          </p>
++          {all.length === 0 && (
++            <Link href="/invoices/create">
++              <Button className="mt-4">Create invoice</Button>
++            </Link>
++          )}
++        </Card>
++      ) : (
++        <>
++          {/* Desktop table */}
++          <Card className="hidden md:block bg-white overflow-hidden">
++            <div className="overflow-x-auto">
++              <table className="w-full">
++                <thead className="bg-secondary/50">
++                  <tr>
++                    {["TRANSACTION", "DATE", "DUE", "AMOUNT", "VAT", "STATUS"].map((h) => (
++                      <th key={h} className="text-left py-4 px-4 lg:px-6 text-xs font-semibold text-muted-foreground">
++                        {h}
++                      </th>
++                    ))}
++                  </tr>
++                </thead>
++                <tbody className="divide-y divide-border">
++                  {rows.map((t) => (
++                    <tr key={t.id} className="hover:bg-secondary/30 transition-colors">
++                      <td className="py-4 px-4 lg:px-6">
++                        <Link href={`/invoices/${t.invoiceId}`} className="flex items-center gap-3 hover:underline">
++                          <Avatar className="w-9 h-9 bg-green-100 text-green-700">
++                            <ArrowDownLeft size={16} />
++                          </Avatar>
++                          <div>
++                            <p className="font-medium text-foreground text-sm">{t.client}</p>
++                            <p className="text-xs text-muted-foreground">Inv. {t.invoiceNumber}</p>
++                          </div>
++                        </Link>
++                      </td>
++                      <td className="py-4 px-4 lg:px-6 text-sm text-foreground">{formatDate(t.date)}</td>
++                      <td className="py-4 px-4 lg:px-6 text-sm text-foreground">{formatDate(t.dueDate)}</td>
++                      <td className="py-4 px-4 lg:px-6 text-sm font-semibold text-foreground">{formatCurrency(t.amount)}</td>
++                      <td className="py-4 px-4 lg:px-6 text-sm text-muted-foreground">{formatCurrency(t.vat)}</td>
++                      <td className="py-4 px-4 lg:px-6">
++                        <Badge className={STATUS_STYLE[t.status]}>{t.status}</Badge>
++                      </td>
++                    </tr>
++                  ))}
++                </tbody>
++              </table>
++            </div>
++          </Card>
++
++          {/* Mobile cards */}
++          <div className="md:hidden space-y-3">
++            {rows.map((t) => (
++              <Link key={t.id} href={`/invoices/${t.invoiceId}`} className="block">
++                <Card className="bg-white p-4">
++                  <div className="flex items-start justify-between gap-3">
++                    <div className="flex items-center gap-3 min-w-0">
++                      <Avatar className="w-10 h-10 bg-green-100 text-green-700 flex-shrink-0">
++                        <ArrowDownLeft size={16} />
++                      </Avatar>
++                      <div className="min-w-0">
++                        <p className="font-medium text-foreground truncate">{t.client}</p>
++                        <p className="text-xs text-muted-foreground">Inv. {t.invoiceNumber} · {formatDate(t.date)}</p>
++                      </div>
++                    </div>
++                    <p className="font-semibold text-foreground">{formatCurrency(t.amount)}</p>
++                  </div>
++                  <div className="flex items-center justify-between mt-3">
++                    <Badge className={STATUS_STYLE[t.status]}>{t.status}</Badge>
++                    <span className="text-xs text-muted-foreground">Due {formatDate(t.dueDate)}</span>
++                  </div>
++                </Card>
++              </Link>
++            ))}
++          </div>
++
++          {pageCount > 1 && (
++            <div className="flex items-center justify-between mt-4">
++              <p className="text-sm text-muted-foreground">
++                Page {current} of {pageCount} · {filtered.length} transactions
++              </p>
++              <div className="flex gap-2">
++                <Button variant="outline" size="sm" disabled={current === 1} onClick={() => setPage(current - 1)} aria-label="Previous page">
++                  <ChevronLeft size={16} />
++                </Button>
++                <Button variant="outline" size="sm" disabled={current === pageCount} onClick={() => setPage(current + 1)} aria-label="Next page">
++                  <ChevronRight size={16} />
++                </Button>
++              </div>
++            </div>
++          )}
++        </>
++      )}
++    </>
++  )
++}
++
+ export default function TransactionsPage() {
+   return (
+-    <div className="p-8">
+-      <h1 className="text-3xl font-bold text-foreground">Transactions</h1>
+-      <p className="text-muted-foreground mt-4">Transactions page coming soon...</p>
+-    </div>
++    <AppShell title="Transactions">
++      <TransactionsContent />
++    </AppShell>
+   )
+ }
+diff --git a/maglo/app/wallets/page.tsx b/maglo/app/wallets/page.tsx
+index 4fcbfcc..c9c82f9 100644
+--- a/maglo/app/wallets/page.tsx
++++ b/maglo/app/wallets/page.tsx
+@@ -1,10 +1,216 @@
+ "use client"
+ 
++import type React from "react"
++import { useState } from "react"
++import { Plus, Pencil, Trash2, Landmark, Banknote, CreditCard, Smartphone, PiggyBank, type LucideIcon } from "lucide-react"
++import AppShell from "@/components/layout/app-shell"
++import Modal from "@/components/ui/modal"
++import { Card } from "@/components/ui/card"
++import { Button } from "@/components/ui/button"
++import { Input } from "@/components/ui/input"
++import { ToastContainer } from "@/components/toasts/toast-container"
++import { useMaglo } from "@/lib/context"
++import { useToast } from "@/lib/toast"
++import { getAppwriteErrorMessage, ID } from "@/lib/appwrite"
++import { savePrefs, type Wallet } from "@/lib/prefs"
++import { formatCurrency } from "@/lib/format"
++
++const TYPES: Wallet["type"][] = ["Bank", "Cash", "Card", "Mobile Money", "Savings"]
++
++const TYPE_STYLE: Record<Wallet["type"], { icon: LucideIcon; bg: string }> = {
++  Bank: { icon: Landmark, bg: "bg-blue-100 text-blue-700" },
++  Cash: { icon: Banknote, bg: "bg-green-100 text-green-700" },
++  Card: { icon: CreditCard, bg: "bg-purple-100 text-purple-700" },
++  "Mobile Money": { icon: Smartphone, bg: "bg-orange-100 text-orange-700" },
++  Savings: { icon: PiggyBank, bg: "bg-pink-100 text-pink-700" },
++}
++
++interface FormState {
++  name: string
++  type: Wallet["type"]
++  balance: string
++  note: string
++}
++const EMPTY: FormState = { name: "", type: "Bank", balance: "0", note: "" }
++
++function WalletsContent() {
++  const { user, checkAuth, getTotalPaid, getPendingPayments } = useMaglo()
++  const { toasts, addToast, removeToast } = useToast()
++  const [modalOpen, setModalOpen] = useState(false)
++  const [editingId, setEditingId] = useState<string | null>(null)
++  const [form, setForm] = useState<FormState>(EMPTY)
++  const [error, setError] = useState("")
++  const [saving, setSaving] = useState(false)
++
++  const wallets: Wallet[] = user?.prefs.wallets ?? []
++  const totalBalance = wallets.reduce((s, w) => s + w.balance, 0)
++
++  const persist = async (next: Wallet[], okMessage: string) => {
++    setSaving(true)
++    try {
++      await savePrefs({ wallets: next })
++      await checkAuth()
++      addToast(okMessage, "success")
++      return true
++    } catch (e: any) {
++      console.error("Save wallets error:", e)
++      addToast(getAppwriteErrorMessage(e, "Could not save wallet. Please try again."), "error")
++      return false
++    } finally {
++      setSaving(false)
++    }
++  }
++
++  const openAdd = () => {
++    setEditingId(null)
++    setForm(EMPTY)
++    setError("")
++    setModalOpen(true)
++  }
++
++  const openEdit = (w: Wallet) => {
++    setEditingId(w.id)
++    setForm({ name: w.name, type: w.type, balance: String(w.balance), note: w.note ?? "" })
++    setError("")
++    setModalOpen(true)
++  }
++
++  const handleSubmit = async (e: React.FormEvent) => {
++    e.preventDefault()
++    const balance = Number.parseFloat(form.balance)
++    if (!form.name.trim()) return setError("Wallet name is required")
++    if (!Number.isFinite(balance)) return setError("Enter a valid balance")
++    if (!editingId && wallets.length >= 20) return setError("You can have at most 20 wallets")
++
++    const wallet: Wallet = {
++      id: editingId ?? ID.unique(),
++      name: form.name.trim(),
++      type: form.type,
++      balance,
++      note: form.note.trim() || undefined,
++    }
++    const next = editingId ? wallets.map((w) => (w.id === editingId ? wallet : w)) : [...wallets, wallet]
++    if (await persist(next, editingId ? "Wallet updated" : "Wallet added")) setModalOpen(false)
++  }
++
++  const handleDelete = async (w: Wallet) => {
++    if (confirm(`Delete wallet "${w.name}"? This cannot be undone.`)) {
++      await persist(
++        wallets.filter((x) => x.id !== w.id),
++        "Wallet deleted"
++      )
++    }
++  }
++
++  const summary = [
++    { label: "Total balance", value: totalBalance },
++    { label: "Received from paid invoices", value: getTotalPaid() },
++    { label: "Awaiting payment", value: getPendingPayments() },
++  ]
++
++  return (
++    <>
++      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
++        {summary.map((s, i) => (
++          <Card key={s.label} className={`p-5 ${i === 0 ? "bg-primary text-primary-foreground" : "bg-white"}`}>
++            <p className={`text-sm ${i === 0 ? "opacity-80" : "text-muted-foreground"}`}>{s.label}</p>
++            <p className="text-2xl font-bold mt-1 break-words">{formatCurrency(s.value)}</p>
++          </Card>
++        ))}
++      </div>
++
++      <div className="flex items-center justify-between mb-4">
++        <h2 className="text-lg font-semibold text-foreground">Your wallets</h2>
++        <Button onClick={openAdd} className="gap-2">
++          <Plus size={16} /> Add wallet
++        </Button>
++      </div>
++
++      {wallets.length === 0 ? (
++        <Card className="bg-white p-10 text-center">
++          <p className="font-medium text-foreground">No wallets yet</p>
++          <p className="text-sm text-muted-foreground mt-1">Add your bank accounts, cash and mobile money to see your total balance in one place.</p>
++          <Button onClick={openAdd} className="mt-4 gap-2">
++            <Plus size={16} /> Add your first wallet
++          </Button>
++        </Card>
++      ) : (
++        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
++          {wallets.map((w) => {
++            const { icon: Icon, bg } = TYPE_STYLE[w.type] ?? TYPE_STYLE.Bank
++            return (
++              <Card key={w.id} className="bg-white p-5">
++                <div className="flex items-start justify-between">
++                  <div className={`p-2.5 rounded-lg ${bg}`}>
++                    <Icon size={20} />
++                  </div>
++                  <div className="flex gap-1">
++                    <button onClick={() => openEdit(w)} className="p-2 hover:bg-secondary rounded-lg" aria-label={`Edit ${w.name}`}>
++                      <Pencil size={16} className="text-muted-foreground" />
++                    </button>
++                    <button onClick={() => handleDelete(w)} className="p-2 hover:bg-red-50 rounded-lg" aria-label={`Delete ${w.name}`}>
++                      <Trash2 size={16} className="text-red-500" />
++                    </button>
++                  </div>
++                </div>
++                <p className="mt-4 font-semibold text-foreground truncate">{w.name}</p>
++                <p className="text-xs text-muted-foreground">{w.type}</p>
++                <p className="mt-3 text-2xl font-bold text-foreground break-words">{formatCurrency(w.balance)}</p>
++                {w.note && <p className="mt-2 text-xs text-muted-foreground truncate">{w.note}</p>}
++              </Card>
++            )
++          })}
++        </div>
++      )}
++
++      <Modal open={modalOpen} title={editingId ? "Edit wallet" : "Add wallet"} onClose={() => !saving && setModalOpen(false)}>
++        <form onSubmit={handleSubmit} className="space-y-4">
++          <div className="space-y-2">
++            <label className="text-sm font-medium text-foreground">Name</label>
++            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. GTBank Current" maxLength={40} disabled={saving} />
++          </div>
++          <div className="space-y-2">
++            <label className="text-sm font-medium text-foreground">Type</label>
++            <select
++              value={form.type}
++              onChange={(e) => setForm({ ...form, type: e.target.value as Wallet["type"] })}
++              disabled={saving}
++              className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
++            >
++              {TYPES.map((t) => (
++                <option key={t}>{t}</option>
++              ))}
++            </select>
++          </div>
++          <div className="space-y-2">
++            <label className="text-sm font-medium text-foreground">Balance (₦)</label>
++            <Input type="number" step="0.01" value={form.balance} onChange={(e) => setForm({ ...form, balance: e.target.value })} disabled={saving} />
++          </div>
++          <div className="space-y-2">
++            <label className="text-sm font-medium text-foreground">Note (optional)</label>
++            <Input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="e.g. Ends in 4821" maxLength={60} disabled={saving} />
++          </div>
++          {error && <p className="text-xs text-red-500">{error}</p>}
++          <div className="flex justify-end gap-3 pt-2">
++            <Button type="button" variant="outline" onClick={() => setModalOpen(false)} disabled={saving}>
++              Cancel
++            </Button>
++            <Button type="submit" disabled={saving}>
++              {saving ? "Saving..." : editingId ? "Save changes" : "Add wallet"}
++            </Button>
++          </div>
++        </form>
++      </Modal>
++
++      <ToastContainer toasts={toasts} onRemove={removeToast} />
++    </>
++  )
++}
++
+ export default function WalletsPage() {
+   return (
+-    <div className="p-8">
+-      <h1 className="text-3xl font-bold text-foreground">My Wallets</h1>
+-      <p className="text-muted-foreground mt-4">Wallets page coming soon...</p>
+-    </div>
++    <AppShell title="My Wallets">
++      <WalletsContent />
++    </AppShell>
+   )
+ }
+diff --git a/maglo/components/layout/app-shell.tsx b/maglo/components/layout/app-shell.tsx
+new file mode 100644
+index 0000000..5c7107f
+--- /dev/null
++++ b/maglo/components/layout/app-shell.tsx
+@@ -0,0 +1,43 @@
++"use client"
++
++import { useEffect, type ReactNode } from "react"
++import { useAuthGuard } from "@/lib/auth-guard"
++import Sidebar from "@/components/ui/sidebar"
++import TopBar from "@/components/ui/top-bar"
++
++interface AppShellProps {
++  title: string
++  children: ReactNode
++}
++
++/** Shared page frame: auth guard, loading state, sidebar and top bar. */
++export default function AppShell({ title, children }: AppShellProps) {
++  const { user, isLoading } = useAuthGuard()
++
++  useEffect(() => {
++    document.title = `${title} - Maglo`
++  }, [title])
++
++  if (isLoading) {
++    return (
++      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
++        <div className="text-center">
++          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
++          <p className="mt-4 text-muted-foreground">Loading...</p>
++        </div>
++      </div>
++    )
++  }
++
++  if (!user) return null
++
++  return (
++    <div className="min-h-screen bg-gray-50">
++      <Sidebar />
++      <div className="lg:ml-56">
++        <TopBar title={title} />
++        <main className="p-4 sm:p-6 lg:p-8">{children}</main>
++      </div>
++    </div>
++  )
++}
+diff --git a/maglo/components/ui/modal.tsx b/maglo/components/ui/modal.tsx
+new file mode 100644
+index 0000000..07675cd
+--- /dev/null
++++ b/maglo/components/ui/modal.tsx
+@@ -0,0 +1,37 @@
++"use client"
++
++import { useEffect, type ReactNode } from "react"
++import { X } from "lucide-react"
++
++interface ModalProps {
++  open: boolean
++  title: string
++  onClose: () => void
++  children: ReactNode
++}
++
++export default function Modal({ open, title, onClose, children }: ModalProps) {
++  useEffect(() => {
++    if (!open) return
++    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose()
++    document.addEventListener("keydown", onKey)
++    return () => document.removeEventListener("keydown", onKey)
++  }, [open, onClose])
++
++  if (!open) return null
++
++  return (
++    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title}>
++      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
++      <div className="relative w-full max-w-md bg-white rounded-xl shadow-xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto">
++        <div className="flex items-center justify-between mb-4">
++          <h2 className="text-lg font-semibold text-foreground">{title}</h2>
++          <button onClick={onClose} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" aria-label="Close">
++            <X size={18} />
++          </button>
++        </div>
++        {children}
++      </div>
++    </div>
++  )
++}
+diff --git a/maglo/components/ui/sidebar.tsx b/maglo/components/ui/sidebar.tsx
+index f000171..95a4d3e 100644
+--- a/maglo/components/ui/sidebar.tsx
++++ b/maglo/components/ui/sidebar.tsx
+@@ -199,7 +199,13 @@ function SidebarContent({
+       {/* Bottom */}
+       <div className="space-y-2 flex-shrink-0 mt-4">
+         <Link href="/help" onClick={onNavClick}>
+-          <div className="flex items-center space-x-3 px-4 py-3 rounded-lg text-muted-foreground hover:text-foreground transition-colors">
++          <div
++            className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
++              isActive("/help")
++                ? "bg-primary text-primary-foreground"
++                : "text-muted-foreground hover:text-foreground"
++            }`}
++          >
+             <Image
+               src={isActive("/help") ? "/icons/help-active.png" : "/icons/help-inactive.png"}
+               alt="Help"
+diff --git a/maglo/components/ui/top-bar.tsx b/maglo/components/ui/top-bar.tsx
+index 448652a..03d85c3 100644
+--- a/maglo/components/ui/top-bar.tsx
++++ b/maglo/components/ui/top-bar.tsx
+@@ -1,9 +1,12 @@
+ // components/ui/top-bar.tsx
+ "use client"
+ 
++import { useEffect, useRef, useState } from "react"
++import Link from "next/link"
++import { useRouter } from "next/navigation"
+ import { useMaglo } from "@/lib/context"
+ import { useMobileNav } from "@/lib/use-mobile-nav"
+-import { Search, Bell, ChevronDown, Menu } from "lucide-react"
++import { Search, Bell, ChevronDown, Menu, User as UserIcon, UserCog, Settings, LogOut } from "lucide-react"
+ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+ 
+ interface TopBarProps {
+@@ -11,8 +14,40 @@ interface TopBarProps {
+ }
+ 
+ export default function TopBar({ title }: TopBarProps) {
+-  const { user } = useMaglo()
++  const { user, logout } = useMaglo()
+   const { toggleMobileMenu } = useMobileNav()
++  const router = useRouter()
++  const [menuOpen, setMenuOpen] = useState(false)
++  const menuRef = useRef<HTMLDivElement>(null)
++
++  // Close the account menu on outside click or Escape
++  useEffect(() => {
++    if (!menuOpen) return
++    const onClick = (e: MouseEvent) => {
++      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
++    }
++    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false)
++    document.addEventListener("mousedown", onClick)
++    document.addEventListener("keydown", onKey)
++    return () => {
++      document.removeEventListener("mousedown", onClick)
++      document.removeEventListener("keydown", onKey)
++    }
++  }, [menuOpen])
++
++  const handleLogout = async () => {
++    setMenuOpen(false)
++    try {
++      await logout()
++      router.push("/")
++      router.refresh()
++    } catch (error) {
++      console.error("Logout failed:", error)
++    }
++  }
++
++  const itemClass =
++    "w-full flex items-center gap-3 px-3 py-2 text-sm text-left rounded-md text-gray-700 hover:bg-gray-100 transition-colors"
+ 
+   return (
+     <div className="border-b border-gray-200 bg-white sticky top-0 z-30">
+@@ -31,7 +66,7 @@ export default function TopBar({ title }: TopBarProps) {
+             {title}
+           </h1>
+         )}
+-        
++
+         {/* Spacer to push icons to the right - only on desktop */}
+         <div className="hidden lg:block flex-1"></div>
+ 
+@@ -49,18 +84,54 @@ export default function TopBar({ title }: TopBarProps) {
+             <span className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
+           </button>
+ 
+-          {/* User Profile */}
+-          <button className="flex items-center gap-2 sm:gap-3 hover:bg-gray-50 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg transition-colors">
+-            <Avatar className="w-8 h-8 sm:w-10 sm:h-10 bg-gray-200 text-gray-700 font-semibold">
+-              <AvatarFallback>{user?.avatar || "MN"}</AvatarFallback>
+-            </Avatar>
+-            <span className="hidden sm:inline text-sm font-semibold text-gray-900 truncate max-w-[80px] md:max-w-[120px] lg:max-w-none">
+-              {user?.name || "Mahfuzul Nabil"}
+-            </span>
+-            <ChevronDown size={16} className="hidden sm:block text-gray-600" strokeWidth={2} />
+-          </button>
++          {/* User Profile menu */}
++          <div className="relative" ref={menuRef}>
++            <button
++              onClick={() => setMenuOpen((o) => !o)}
++              aria-haspopup="menu"
++              aria-expanded={menuOpen}
++              className="flex items-center gap-2 sm:gap-3 hover:bg-gray-50 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg transition-colors"
++            >
++              <Avatar className="w-8 h-8 sm:w-10 sm:h-10 bg-gray-200 text-gray-700 font-semibold">
++                <AvatarFallback>{user?.avatar || "?"}</AvatarFallback>
++              </Avatar>
++              <span className="hidden sm:inline text-sm font-semibold text-gray-900 truncate max-w-[80px] md:max-w-[120px] lg:max-w-none">
++                {user?.name || "Account"}
++              </span>
++              <ChevronDown
++                size={16}
++                className={`hidden sm:block text-gray-600 transition-transform ${menuOpen ? "rotate-180" : ""}`}
++                strokeWidth={2}
++              />
++            </button>
++
++            {menuOpen && (
++              <div
++                role="menu"
++                className="absolute right-0 mt-2 w-64 rounded-xl border border-gray-200 bg-white shadow-lg p-1.5 z-50"
++              >
++                <div className="px-3 py-2.5 border-b border-gray-100 mb-1">
++                  <p className="text-sm font-semibold text-gray-900 truncate">{user?.name}</p>
++                  <p className="text-xs text-gray-500 truncate">{user?.email}</p>
++                </div>
++                <Link href="/profile" role="menuitem" onClick={() => setMenuOpen(false)} className={itemClass}>
++                  <UserIcon size={16} /> View profile
++                </Link>
++                <Link href="/profile/edit" role="menuitem" onClick={() => setMenuOpen(false)} className={itemClass}>
++                  <UserCog size={16} /> Edit profile
++                </Link>
++                <Link href="/settings" role="menuitem" onClick={() => setMenuOpen(false)} className={itemClass}>
++                  <Settings size={16} /> Settings
++                </Link>
++                <div className="my-1 border-t border-gray-100" />
++                <button role="menuitem" onClick={handleLogout} className={`${itemClass} text-red-600 hover:bg-red-50`}>
++                  <LogOut size={16} /> Log out
++                </button>
++              </div>
++            )}
++          </div>
+         </div>
+       </div>
+     </div>
+   )
+-}
+\ No newline at end of file
++}
+diff --git a/maglo/lib/context.tsx b/maglo/lib/context.tsx
+index be2d37f..fd7aefb 100644
+--- a/maglo/lib/context.tsx
++++ b/maglo/lib/context.tsx
+@@ -5,6 +5,7 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from "
+ import { account, databases, ID, DATABASE_ID, INVOICES_COLLECTION_ID } from "./appwrite"
+ import { Query } from "appwrite"
+ import { MobileNavProvider } from "./use-mobile-nav"
++import type { UserPrefs } from "./prefs"
+ 
+ export interface Invoice {
+   id: string
+@@ -35,6 +36,22 @@ export interface User {
+   name: string
+   email: string
+   avatar?: string
++  emailVerified?: boolean
++  createdAt?: string
++  prefs: UserPrefs
++}
++
++// Convert an Appwrite account object into our User shape
++function toUser(acc: any): User {
++  return {
++    id: acc.$id,
++    name: acc.name,
++    email: acc.email,
++    avatar: (acc.name || acc.email || "?").substring(0, 2).toUpperCase(),
++    emailVerified: acc.emailVerification,
++    createdAt: acc.$createdAt,
++    prefs: (acc.prefs || {}) as UserPrefs,
++  }
+ }
+ 
+ interface MagloContextType {
+@@ -75,19 +92,14 @@ export function MagloProvider({ children }: { children: ReactNode }) {
+     } else {
+       setInvoices([])
+     }
+-  }, [user])
++  }, [user?.id])
+ 
+   const checkAuth = async () => {
+     try {
+       const session = await account.get()
+       console.log('✅ Active session found:', session.$id)
+       
+-      const authenticatedUser = {
+-        id: session.$id,
+-        name: session.name,
+-        email: session.email,
+-        avatar: session.name.substring(0, 2).toUpperCase(),
+-      }
++      const authenticatedUser = toUser(session)
+       
+       setUser(authenticatedUser)
+     } catch (error) {
+@@ -120,12 +132,7 @@ export function MagloProvider({ children }: { children: ReactNode }) {
+       const userData = await account.get()
+       console.log('✅ User data retrieved:', userData.$id)
+       
+-      const authenticatedUser = {
+-        id: userData.$id,
+-        name: userData.name,
+-        email: userData.email,
+-        avatar: userData.name.substring(0, 2).toUpperCase(),
+-      }
++      const authenticatedUser = toUser(userData)
+       
+       setUser(authenticatedUser)
+       console.log('✅ User state updated:', authenticatedUser.email)
+@@ -163,12 +170,7 @@ export function MagloProvider({ children }: { children: ReactNode }) {
+       console.log('✅ Session created:', session.$id)
+       
+       const userData = await account.get()
+-      const authenticatedUser = {
+-        id: userData.$id,
+-        name: userData.name,
+-        email: userData.email,
+-        avatar: userData.name.substring(0, 2).toUpperCase(),
+-      }
++      const authenticatedUser = toUser(userData)
+       
+       setUser(authenticatedUser)
+       console.log('✅ User registered and logged in:', authenticatedUser.email)
+diff --git a/maglo/lib/format.ts b/maglo/lib/format.ts
+new file mode 100644
+index 0000000..711e492
+--- /dev/null
++++ b/maglo/lib/format.ts
+@@ -0,0 +1,30 @@
++export function formatCurrency(amount: number): string {
++  return (
++    "₦" +
++    (Number.isFinite(amount) ? amount : 0).toLocaleString("en-US", {
++      minimumFractionDigits: 2,
++      maximumFractionDigits: 2,
++    })
++  )
++}
++
++/** Invoice dates are stored as "YYYY-MM-DD". Parse them as local dates so they never shift a day. */
++export function parseDate(value?: string): Date | null {
++  if (!value) return null
++  const d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value)
++  return Number.isNaN(d.getTime()) ? null : d
++}
++
++export function formatDate(value?: string): string {
++  const d = parseDate(value)
++  return d ? d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "—"
++}
++
++export function isOverdue(dueDate: string, status: string): boolean {
++  if (status === "Paid") return false
++  const d = parseDate(dueDate)
++  if (!d) return false
++  const today = new Date()
++  today.setHours(0, 0, 0, 0)
++  return d < today
++}
+diff --git a/maglo/lib/prefs.ts b/maglo/lib/prefs.ts
+new file mode 100644
+index 0000000..b54bec1
+--- /dev/null
++++ b/maglo/lib/prefs.ts
+@@ -0,0 +1,40 @@
++import { account } from "./appwrite"
++
++export interface Wallet {
++  id: string
++  name: string
++  type: "Bank" | "Cash" | "Card" | "Mobile Money" | "Savings"
++  balance: number
++  note?: string
++}
++
++export interface NotificationPrefs {
++  invoicePaid: boolean
++  dueReminders: boolean
++  weeklySummary: boolean
++}
++
++/**
++ * Extra per-user data. It lives in the Appwrite account "prefs" object, so it
++ * needs no database collection and is private to the signed-in user.
++ */
++export interface UserPrefs {
++  phone?: string
++  company?: string
++  bio?: string
++  wallets?: Wallet[]
++  defaultVat?: number
++  notifications?: NotificationPrefs
++}
++
++export const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
++  invoicePaid: true,
++  dueReminders: true,
++  weeklySummary: false,
++}
++
++/** Merge into the existing prefs (Appwrite's updatePrefs replaces the whole object). */
++export async function savePrefs(partial: Partial<UserPrefs>): Promise<void> {
++  const current = await account.getPrefs()
++  await account.updatePrefs({ ...current, ...partial })
++}

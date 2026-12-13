@@ -24,7 +24,7 @@ interface FormItem {
 
 export default function CreateInvoicePage() {
   const router = useRouter()
-  const { addInvoice } = useMaglo()
+  const { addInvoice, user } = useMaglo()
   const { toasts, addToast, removeToast } = useToast()
   const [clientName, setClientName] = useState("")
   const [clientEmail, setClientEmail] = useState("")
@@ -39,6 +39,12 @@ export default function CreateInvoicePage() {
   useEffect(() => {
     document.title = "Create Invoice - Maglo"
   }, [])
+
+  // Pre-fill the VAT rate with the user's default from Settings
+  const defaultVat = user?.prefs?.defaultVat
+  useEffect(() => {
+    if (defaultVat !== undefined) setVat(String(defaultVat))
+  }, [defaultVat])
 
   // Calculate subtotal from line items - AUTO-GENERATED
   const calculateSubtotal = () => {

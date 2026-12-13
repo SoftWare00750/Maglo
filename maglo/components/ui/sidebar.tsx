@@ -199,7 +199,13 @@ function SidebarContent({
       {/* Bottom */}
       <div className="space-y-2 flex-shrink-0 mt-4">
         <Link href="/help" onClick={onNavClick}>
-          <div className="flex items-center space-x-3 px-4 py-3 rounded-lg text-muted-foreground hover:text-foreground transition-colors">
+          <div
+            className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
+              isActive("/help")
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
             <Image
               src={isActive("/help") ? "/icons/help-active.png" : "/icons/help-inactive.png"}
               alt="Help"
